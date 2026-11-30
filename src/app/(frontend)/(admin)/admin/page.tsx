@@ -4,7 +4,7 @@ import Link from 'next/link'
 
 import { useDashboardStats } from '@/hooks/admin/useAdminDashboard'
 import { useOrders } from '@/hooks/admin/useAdminOrders'
-import { useProducts } from '@/hooks/admin/useAdminProducts'
+import { useLowStockProducts, useProducts } from '@/hooks/admin/useAdminProducts'
 import { formatCurrency } from '@/lib/formatCurrency'
 
 const ORDER_STATUS_LABELS = {
@@ -18,20 +18,22 @@ const ORDER_STATUS_LABELS = {
 
 export default function AdminDashboardPage() {
   const statsQuery = useDashboardStats()
-  const productsQuery = useProducts()
+  const productsQuery = useProducts('', 1, 6)
+  const lowStockQuery = useLowStockProducts(4)
   const ordersQuery = useOrders()
 
   const stats = statsQuery.data
-  const products = productsQuery.data?.docs ?? []
   const orders = ordersQuery.data?.docs ?? []
   const error =
     statsQuery.error?.message ??
     productsQuery.error?.message ??
+    lowStockQuery.error?.message ??
     ordersQuery.error?.message ??
     null
 
-  const lowStockProducts = products.filter((product) => product.stock < 5).slice(0, 4)
-  const recentProducts = products.slice(0, 6)
+  const lowStockProducts = lowStockQuery.data?.docs ?? []
+  const lowStockTotal = lowStockQuery.data?.totalDocs ?? 0
+  const recentProducts = productsQuery.data?.docs ?? []
   const recentOrders = orders.slice(0, 4)
 
   const statCards = [
@@ -96,7 +98,7 @@ export default function AdminDashboardPage() {
               </p>
             </div>
             <span className="rounded-full bg-[#fff7f1] px-3 py-1 text-xs font-black text-brand-orange">
-              {lowStockProducts.length} visibles
+              {lowStockProducts.length} de {lowStockTotal}
             </span>
           </div>
 

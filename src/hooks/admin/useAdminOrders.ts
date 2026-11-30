@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { DASHBOARD_STATS_QUERY_KEY } from '@/hooks/admin/useAdminDashboard'
+import { PRODUCTS_QUERY_KEY } from '@/hooks/admin/useAdminProducts'
 import {
   cancelOrder,
   fetchOrder,
@@ -70,5 +72,9 @@ function useStoreUpdatedOrder() {
     queryClient.setQueryData<OrderRecord | undefined>([...ORDERS_QUERY_KEY, variables.id], data)
     void queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY })
     void queryClient.invalidateQueries({ queryKey: [...ORDERS_QUERY_KEY, variables.id] })
+    // Status changes and cancellations can apply or restore stock on the server,
+    // so product lists (including low stock) and dashboard counters may be stale.
+    void queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY })
+    void queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_QUERY_KEY })
   }
 }

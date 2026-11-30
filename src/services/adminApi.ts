@@ -112,10 +112,21 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   }
 }
 
-export async function fetchProducts(search = '') {
+export type PaginatedProducts = {
+  docs: ProductRecord[]
+  totalDocs: number
+  totalPages: number
+  page: number
+  limit: number
+  hasNextPage: boolean
+  hasPrevPage: boolean
+}
+
+export async function fetchProducts(search = '', page = 1, limit = 100): Promise<PaginatedProducts> {
   const query = new URLSearchParams({
     depth: '1',
-    limit: '100',
+    limit: String(limit),
+    page: String(page),
     sort: '-createdAt',
   })
 
@@ -124,7 +135,21 @@ export async function fetchProducts(search = '') {
     query.set('where[or][1][slug][contains]', search.trim())
   }
 
-  const response = await api.get<{ docs: ProductRecord[] }>(`/products?${query.toString()}`)
+  const response = await api.get<PaginatedProducts>(`/products?${query.toString()}`)
+  return response.data
+}
+
+export const LOW_STOCK_THRESHOLD = 5
+
+export async function fetchLowStockProducts(limit = 4): Promise<PaginatedProducts> {
+  const query = new URLSearchParams({
+    depth: '1',
+    limit: String(limit),
+    sort: 'stock',
+    'where[stock][less_than]': String(LOW_STOCK_THRESHOLD),
+  })
+
+  const response = await api.get<PaginatedProducts>(`/products?${query.toString()}`)
   return response.data
 }
 
