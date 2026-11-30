@@ -1,17 +1,33 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { uploadMedia } from '@/lib/client/media'
 import { DASHBOARD_STATS_QUERY_KEY } from '@/hooks/admin/useAdminDashboard'
-import { fetchProduct, fetchProducts, saveProduct, type ProductRecord } from '@/services/adminApi'
+import {
+  fetchLowStockProducts,
+  fetchProduct,
+  fetchProducts,
+  saveProduct,
+  type PaginatedProducts,
+  type ProductRecord,
+} from '@/services/adminApi'
 
 export const PRODUCTS_QUERY_KEY = ['admin-products']
 
-export function useProducts(search = '') {
-  return useQuery<{ docs: ProductRecord[] }, Error>({
-    queryKey: [...PRODUCTS_QUERY_KEY, search],
-    queryFn: () => fetchProducts(search),
+export function useProducts(search = '', page = 1, limit = 100) {
+  return useQuery<PaginatedProducts, Error>({
+    queryKey: [...PRODUCTS_QUERY_KEY, search, page, limit],
+    queryFn: () => fetchProducts(search, page, limit),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useLowStockProducts(limit = 4) {
+  return useQuery<PaginatedProducts, Error>({
+    // Nested under PRODUCTS_QUERY_KEY so product saves invalidate it too.
+    queryKey: [...PRODUCTS_QUERY_KEY, 'low-stock', limit],
+    queryFn: () => fetchLowStockProducts(limit),
   })
 }
 

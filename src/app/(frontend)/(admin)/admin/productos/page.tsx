@@ -1,9 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useDeferredValue, useState } from 'react'
+import { useState } from 'react'
 
 import { useProducts } from '@/hooks/admin/useAdminProducts'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { formatCurrency } from '@/lib/formatCurrency'
 
 function ProductRowSkeleton({ index }: { index: number }) {
@@ -32,16 +33,39 @@ function ProductRowSkeleton({ index }: { index: number }) {
   )
 }
 
+const PAGE_SIZE = 25
+
 export default function AdminProductsPage() {
   const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query)
-  const productsQuery = useProducts(deferredQuery)
+  const [page, setPage] = useState(1)
+  const debouncedQuery = useDebouncedValue(query, 300)
+  const [appliedQuery, setAppliedQuery] = useState(debouncedQuery)
+
+  // Reset to the first page only when the search actually applied changes,
+  // so we never request (old search, page 1) while the debounce is pending.
+  if (debouncedQuery !== appliedQuery) {
+    setAppliedQuery(debouncedQuery)
+    setPage(1)
+  }
+
+  const productsQuery = useProducts(debouncedQuery, page, PAGE_SIZE)
+  const serverTotalPages = productsQuery.data?.totalPages ?? 0
+
+  // If the catalog shrank (e.g. after deletes), jump back to the last existing page.
+  if (serverTotalPages > 0 && page > serverTotalPages) {
+    setPage(serverTotalPages)
+  }
   const products = productsQuery.data?.docs ?? []
+  const totalDocs = productsQuery.data?.totalDocs ?? 0
+  const totalPages = productsQuery.data?.totalPages ?? 1
+  const currentPage = productsQuery.data?.page ?? page
+  const firstShown = totalDocs === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1
+  const lastShown = Math.min(currentPage * PAGE_SIZE, totalDocs)
   const error = productsQuery.error?.message ?? null
   const isInitialLoading = productsQuery.isLoading
   const isRefreshing = productsQuery.isFetching && !productsQuery.isLoading
   const isEmpty = !isInitialLoading && !error && products.length === 0
-  const hasActiveSearch = deferredQuery.trim().length > 0
+  const hasActiveSearch = debouncedQuery.trim().length > 0
 
   return (
     <section className="rounded-[28px] border border-[#e9edf5] bg-white shadow-[0_14px_35px_rgba(15,23,42,0.06)]">
@@ -114,6 +138,36 @@ export default function AdminProductsPage() {
           </tbody>
         </table>
       </div>
+
+      {!isInitialLoading && products.length > 0 ? (
+        <div className="flex flex-col gap-3 border-t border-[#edf0f5] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-slate-500">
+            Mostrando <span className="font-black text-brand-ink">{firstShown}–{lastShown}</span> de{' '}
+            <span className="font-black text-brand-ink">{totalDocs}</span> productos
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              className="rounded-full border border-slate-200 px-4 py-2 text-sm font-black text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={!productsQuery.data?.hasPrevPage || productsQuery.isFetching}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              type="button"
+            >
+              Anterior
+            </button>
+            <span className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+              Página {currentPage} de {totalPages}
+            </span>
+            <button
+              className="rounded-full border border-slate-200 px-4 py-2 text-sm font-black text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={!productsQuery.data?.hasNextPage || productsQuery.isFetching}
+              onClick={() => setPage((current) => current + 1)}
+              type="button"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {isEmpty ? (
         <div className="border-t border-[#edf0f5] px-6 py-8">
